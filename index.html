@@ -24,7 +24,8 @@
       </div>
     </section>
 
-    <section class="panel" data-shape="ring">
+    <!-- data-shape accepts: a built-in (braces, ring), "lucide:<icon>", or an image URL -->
+    <section class="panel" data-shape="lucide:rocket">
       <div class="panel-inner">
         <span class="badge">Now Available!</span>
         <h1>
@@ -35,6 +36,25 @@
       </div>
     </section>
   </main>
+
+  <section class="playground">
+    <div class="panel-inner">
+      <span class="badge">Playground</span>
+      <h1>
+        <span class="line dark">Type a word</span>
+        <span class="line muted">The dots will chase it</span>
+      </h1>
+      <input
+        class="word-input"
+        id="word-input"
+        type="text"
+        maxlength="16"
+        placeholder="Try your name"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
+  </section>
 
   <aside class="tuner" id="tuner">
     <div class="tuner-head">

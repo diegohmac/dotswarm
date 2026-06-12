@@ -20,7 +20,7 @@ body {
   font-family: "Figtree", "Helvetica Neue", Arial, sans-serif;
   background: var(--bg);
   color: var(--ink);
-  overflow: hidden;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -125,6 +125,42 @@ h1 .line {
   box-shadow: 0 6px 18px rgba(60, 64, 67, 0.14);
 }
 
+.playground {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.word-input {
+  pointer-events: auto;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 500;
+  text-align: center;
+  width: min(420px, 80vw);
+  margin-top: 8px;
+  padding: 16px 28px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.08);
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.word-input::placeholder {
+  color: #9aa0a6;
+}
+
+.word-input:focus {
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 4px rgba(26, 115, 232, 0.12);
+}
+
 .tuner {
   position: fixed;
   right: 20px;
@@ -210,10 +246,6 @@ h1 .line {
 }
 
 @media (max-width: 860px) {
-  body {
-    overflow-y: auto;
-  }
-
   .hero {
     flex-direction: column;
     height: auto;

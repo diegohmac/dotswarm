@@ -36,11 +36,14 @@ const BLUES = [
   [23, 78, 166],
 ];
 
+// the font used for text shapes (the braces and the playground word)
+const SHAPE_FONT = 'Figtree, Arial, sans-serif';
+
 let W = 0;
 let H = 0;
 let DPR = 1;
 let particles = [];
-let hoveredPanel = null;
+const activePanels = new Set();
 const mouse = { x: -9999, y: -9999 };
 
 function rand(min, max) {
@@ -74,6 +77,7 @@ function buildParticles() {
         stiff: rand(0.025, 0.05),
         blue,
         assigned: false,
+        owner: null,
         tx: 0,
         ty: 0,
         active: 0, // 0 = ambient gray dot, 1 = fully recruited blue dot
@@ -94,14 +98,34 @@ function resize() {
   canvas.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   buildParticles();
-  if (hoveredPanel) activatePanel(hoveredPanel);
+  for (const panel of activePanels) activatePanel(panel);
 }
 
 /* ---------------------------------------------------------------- shapes */
 
+function textDrawer(text) {
+  return (off, w, h) => {
+    let size = h * 0.5;
+    off.font = `500 ${size}px ${SHAPE_FONT}`;
+    const maxW = w * 0.85;
+    const tw = off.measureText(text).width;
+    if (tw > maxW) {
+      size *= maxW / tw;
+      off.font = `500 ${size}px ${SHAPE_FONT}`;
+    }
+    off.textAlign = 'center';
+    off.textBaseline = 'middle';
+    off.globalAlpha = 0.2;
+    off.fillText(text, w / 2, h / 2);
+    off.globalAlpha = 1;
+    off.lineWidth = Math.max(3, size * 0.027);
+    off.strokeText(text, w / 2, h / 2);
+  };
+}
+
 function drawBraces(off, w, h) {
   const size = h * 0.66;
-  off.font = `500 ${size}px Figtree, Arial, sans-serif`;
+  off.font = `500 ${size}px ${SHAPE_FONT}`;
   off.textAlign = 'center';
   off.textBaseline = 'middle';
   const offset = Math.min(w * 0.3, 430);
@@ -137,7 +161,75 @@ function drawRing(off, w, h) {
 
 const SHAPES = { braces: drawBraces, ring: drawRing };
 
-function sampleShape(shape, rect) {
+/*
+ * Shape sources beyond the built-ins: "lucide:<name>" fetches the icon from
+ * the lucide-static CDN, anything else is treated as an image URL (PNG/SVG/
+ * etc. — sampling uses the alpha channel, so transparent backgrounds are
+ * required). Resolved drawers are cached; failures are evicted so the next
+ * hover retries.
+ */
+const drawerCache = new Map();
+
+function getDrawer(shape) {
+  if (drawerCache.has(shape)) return drawerCache.get(shape);
+  let promise;
+  if (SHAPES[shape]) {
+    promise = Promise.resolve(SHAPES[shape]);
+  } else if (shape.startsWith('text:')) {
+    promise = Promise.resolve(textDrawer(shape.slice(5)));
+  } else if (shape.startsWith('lucide:')) {
+    promise = loadLucide(shape.slice(7));
+  } else {
+    promise = loadImage(shape).then((img) => imageDrawer(img));
+  }
+  promise = promise.catch((err) => {
+    drawerCache.delete(shape);
+    throw err;
+  });
+  drawerCache.set(shape, promise);
+  return promise;
+}
+
+async function loadLucide(name) {
+  const res = await fetch(`https://unpkg.com/lucide-static@latest/icons/${name}.svg`);
+  if (!res.ok) throw new Error(`lucide icon "${name}" not found (${res.status})`);
+  const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
+  const inner = doc.documentElement.innerHTML;
+  // lucide is stroke-only, so fake the dense-edge/sparse-body density of the
+  // built-ins by drawing it twice: a faint pass at the icon's native fat
+  // stroke (the body) under an opaque thin-stroke pass (the edge)
+  const style =
+    'fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"';
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="960" height="960">' +
+    `<g ${style} stroke-width="2" opacity="0.14">${inner}</g>` +
+    `<g ${style} stroke-width="0.45">${inner}</g></svg>`;
+  const img = await loadImage(
+    URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+  );
+  return imageDrawer(img);
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`failed to load image: ${src}`));
+    img.src = src;
+  });
+}
+
+function imageDrawer(img, scale = 0.62) {
+  return (off, w, h) => {
+    const k = Math.min((w * scale) / img.width, (h * scale) / img.height);
+    const dw = img.width * k;
+    const dh = img.height * k;
+    off.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  };
+}
+
+function sampleShape(drawer, rect) {
   const w = Math.ceil(rect.width);
   const h = Math.ceil(rect.height);
   const offCanvas = document.createElement('canvas');
@@ -146,9 +238,19 @@ function sampleShape(shape, rect) {
   const off = offCanvas.getContext('2d');
   off.fillStyle = '#000';
   off.strokeStyle = '#000';
-  SHAPES[shape](off, w, h);
+  drawer(off, w, h);
 
-  const data = off.getImageData(0, 0, w, h).data;
+  let data;
+  try {
+    data = off.getImageData(0, 0, w, h).data;
+  } catch (err) {
+    console.warn(
+      'Canvas is tainted, cannot sample shape pixels. Local raster images ' +
+        'need the page served over http(s), e.g. python3 -m http.server',
+      err
+    );
+    return [];
+  }
   const points = [];
   const step = 3;
   for (let y = 0; y < h; y += step) {
@@ -172,10 +274,23 @@ function sampleShape(shape, rect) {
 
 /* ----------------------------------------------------------- recruitment */
 
-function activatePanel(panel) {
-  releaseAll();
+async function activatePanel(panel) {
+  let drawer;
+  try {
+    drawer = await getDrawer(panel.dataset.shape);
+  } catch (err) {
+    console.warn(err);
+    return;
+  }
+  // the panel may have been deactivated while the shape was loading
+  if (!activePanels.has(panel)) return;
+  release(panel);
   const rect = panel.getBoundingClientRect();
-  const targets = sampleShape(panel.dataset.shape, rect);
+  // drop targets outside the viewport: the particle field only exists on
+  // screen, so off-screen targets would drag dots to the edges
+  const targets = sampleShape(drawer, rect).filter(
+    (p) => p.x > -40 && p.x < W + 40 && p.y > -40 && p.y < H + 40
+  );
 
   // candidates: free particles near the panel, so recruits come from close by
   const pad = 240;
@@ -202,13 +317,19 @@ function activatePanel(panel) {
     }
     if (!best) break;
     best.assigned = true;
+    best.owner = panel;
     best.tx = t.x;
     best.ty = t.y;
   }
 }
 
-function releaseAll() {
-  for (const p of particles) p.assigned = false;
+function release(panel) {
+  for (const p of particles) {
+    if (p.owner === panel) {
+      p.assigned = false;
+      p.owner = null;
+    }
+  }
 }
 
 /* ------------------------------------------------------------- main loop */
@@ -280,16 +401,35 @@ function tick(t) {
 
 /* ----------------------------------------------------------------- wiring */
 
-for (const panel of document.querySelectorAll('.panel')) {
+for (const panel of document.querySelectorAll('.hero .panel')) {
   panel.addEventListener('mouseenter', () => {
-    hoveredPanel = panel;
+    activePanels.add(panel);
     activatePanel(panel);
   });
   panel.addEventListener('mouseleave', () => {
-    if (hoveredPanel === panel) hoveredPanel = null;
-    releaseAll();
+    activePanels.delete(panel);
+    release(panel);
   });
 }
+
+// playground: the typed word becomes the section's shape
+const wordInput = document.getElementById('word-input');
+const playground = document.querySelector('.playground');
+let typeTimer;
+wordInput.addEventListener('input', () => {
+  clearTimeout(typeTimer);
+  typeTimer = setTimeout(() => {
+    const word = wordInput.value.trim();
+    if (word) {
+      playground.dataset.shape = `text:${word}`;
+      activePanels.add(playground);
+      activatePanel(playground);
+    } else {
+      activePanels.delete(playground);
+      release(playground);
+    }
+  }, 250);
+});
 
 window.addEventListener('mousemove', (e) => {
   mouse.x = e.clientX;
@@ -297,6 +437,16 @@ window.addEventListener('mousemove', (e) => {
 });
 
 window.addEventListener('resize', resize);
+
+// the dot field is a fixed backdrop while sections scroll, so re-anchor any
+// active shapes once scrolling pauses
+let scrollTimer;
+window.addEventListener('scroll', () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    for (const panel of activePanels) activatePanel(panel);
+  }, 150);
+});
 
 /* ----------------------------------------------------------- tuning panel */
 
@@ -360,6 +510,11 @@ if (document.fonts && document.fonts.load) {
   document.fonts.load('500 100px Figtree');
 }
 
+// warm the shape cache so the first hover doesn't wait on the network
+for (const panel of document.querySelectorAll('.panel')) {
+  if (panel.dataset.shape) getDrawer(panel.dataset.shape).catch(() => {});
+}
+
 resize();
 requestAnimationFrame(tick);
 
@@ -370,7 +525,7 @@ if (forced !== null) {
   const panel = document.querySelectorAll('.panel')[+forced];
   if (panel) {
     document.fonts.ready.then(() => {
-      hoveredPanel = panel;
+      activePanels.add(panel);
       activatePanel(panel);
     });
   }
