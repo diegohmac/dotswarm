@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Effect</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="field"></canvas>
+
+  <main class="hero">
+    <section class="panel" data-shape="braces">
+      <div class="panel-inner">
+        <span class="badge">Available at no charge</span>
+        <h1>
+          <span class="line dark">For developers</span>
+          <span class="line muted">Achieve new heights</span>
+        </h1>
+        <a class="btn btn-dark" href="#">Download</a>
+      </div>
+    </section>
+
+    <section class="panel" data-shape="ring">
+      <div class="panel-inner">
+        <span class="badge">Now Available!</span>
+        <h1>
+          <span class="line dark">For organizations</span>
+          <span class="line muted">Level up your entire team</span>
+        </h1>
+        <a class="btn btn-light" href="#">Read More</a>
+      </div>
+    </section>
+  </main>
+
+  <aside class="tuner" id="tuner">
+    <div class="tuner-head">
+      <strong>Particle tuning</strong>
+      <div class="tuner-actions">
+        <button type="button" id="tuner-reset">Reset</button>
+        <button type="button" id="tuner-toggle">Hide</button>
+      </div>
+    </div>
+    <div class="tuner-body" id="tuner-body"></div>
+  </aside>
+
+  <script src="main.js"></script>
+</body>
+</html>
