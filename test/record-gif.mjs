@@ -30,7 +30,7 @@ await page.waitForTimeout(1200);
 await page.mouse.move(275, 250, { steps: 12 });
 await page.waitForTimeout(2600);
 
-// rocket
+// bolt svg
 await page.mouse.move(825, 250, { steps: 25 });
 await page.waitForTimeout(2600);
 

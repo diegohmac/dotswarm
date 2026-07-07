@@ -10,7 +10,7 @@
  * stiffness and damping, and tint while recruited.
  */
 
-import { textDrawer, lucideLoader, imageLoader } from './shapes.js';
+import { textDrawer, svgLoader, imageLoader } from './shapes.js';
 
 const DEFAULT_PHYSICS = {
   formSpeed: 0.45, // multiplies spring stiffness toward targets
@@ -72,7 +72,6 @@ export class ParticleField {
     this.physics = { ...DEFAULT_PHYSICS, ...options.physics };
 
     this.#loaders.set('text:', (text) => textDrawer(text, this.options.font));
-    this.#loaders.set('lucide:', (name) => lucideLoader(name));
 
     this.#canvas = document.createElement('canvas');
     // the element must be pinned to viewport size: the backing store is
@@ -180,8 +179,8 @@ export class ParticleField {
 
   /**
    * Form a shape over an element's bounding box. The spec is a registered
-   * shape name, "text:...", "lucide:...", an image URL, or a drawer
-   * function directly. Defaults to the element's data-shape attribute.
+   * shape name, "text:...", inline SVG markup, an image/SVG URL, or a
+   * drawer function directly. Defaults to the element's data-shape attribute.
    */
   async form(el, spec = el.dataset?.shape) {
     this.#active.set(el, spec);
@@ -315,6 +314,8 @@ export class ParticleField {
     let result;
     if (this.#drawers.has(spec)) {
       result = Promise.resolve(this.#drawers.get(spec));
+    } else if (/^\s*<svg[\s>]/i.test(spec)) {
+      result = svgLoader(spec);
     } else {
       let loaded = null;
       for (const [prefix, loader] of this.#loaders) {

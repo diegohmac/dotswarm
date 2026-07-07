@@ -34,5 +34,6 @@
     "type": "git",
     "url": "git+https://github.com/diegohmac/dotswarm.git"
   },
-  "homepage": "https://diegohmac.github.io/dotswarm/"
+  "homepage": "https://diegohmac.github.io/dotswarm/",
+  "packageManager": "pnpm@10.33.0"
 }

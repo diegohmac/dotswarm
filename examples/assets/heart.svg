@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- house style: translucent fill = sparse interior dots, thin opaque stroke = dense edge -->
+  <path d="M12 21 C 5 14 2 10.5 2 7.5 C 2 4.6 4.4 3 6.7 3 C 8.8 3 10.9 4.2 12 6 C 13.1 4.2 15.2 3 17.3 3 C 19.6 3 22 4.6 22 7.5 C 22 10.5 19 14 12 21 Z"
+    fill="#000" fill-opacity="0.16"
+    stroke="#000" stroke-width="0.45" stroke-linejoin="round" />
+</svg>

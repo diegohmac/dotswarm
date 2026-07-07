@@ -34,7 +34,7 @@ import { ParticleField } from 'dotswarm';
 const field = new ParticleField({ font: 'Figtree, sans-serif' });
 
 // form a shape on hover (reads the element's data-shape attribute)
-field.attach(document.querySelector('#hero'), { shape: 'lucide:rocket' });
+field.attach(document.querySelector('#hero'), { shape: '/assets/logo.svg' });
 
 // or drive it yourself from any event or state change
 field.form(section, 'text:Hello');
@@ -50,8 +50,8 @@ The second argument to `form()` (or the `data-shape` attribute) accepts:
 | Spec | Result |
 |---|---|
 | `text:Hello` | The string, rendered in the field's `font`, auto-sized to fit the element |
-| `lucide:rocket` | Any [lucide.dev](https://lucide.dev) icon name, fetched from CDN and cached |
-| `logo.png` (any URL) | An image with a transparent background; alpha becomes dot density |
+| `<svg ...>...</svg>` | Inline SVG markup, rasterized large so thin strokes keep their density |
+| `logo.svg` / `logo.png` (any URL) | An image with a transparent background; alpha becomes dot density |
 | a registered name | A procedural shape you registered (see below) |
 | a function | A drawer `(ctx, w, h)` passed directly |
 
@@ -72,7 +72,7 @@ field.registerShape('heart', (ctx, w, h) => {
 field.form(el, 'heart');
 ```
 
-For whole new source families, register a prefix loader (this is how `text:` and `lucide:` work internally):
+For whole new source families, register a prefix loader (this is how `text:` works internally):
 
 ```js
 field.registerLoader('myicons:', async (name) => {
@@ -151,7 +151,7 @@ The canvas is a fixed backdrop while content scrolls; active shapes re-anchor to
 
 ## Gotchas
 
-- **Serve over http for local images.** Browsers taint the canvas when it draws a `file://` image, which blocks pixel reading. The field catches this and warns instead of breaking. Text, lucide and registered shapes are unaffected.
+- **Serve over http for local images.** Browsers taint the canvas when it draws a `file://` image, which blocks pixel reading. The field catches this and warns instead of breaking. Text, inline SVG and registered shapes are unaffected.
 - **Images need transparency.** Alpha is the only thing the sampler reads. A logo with a transparent background forms beautifully; an opaque photo forms a rectangle.
 - **Load your font first.** Canvas text uses whatever is loaded at draw time. Call `document.fonts.load('500 100px YourFont')` early if your first formation might race the webfont.
 - **SPA cleanup.** Call `destroy()` when the host view unmounts (in React, return it from a `useEffect`).

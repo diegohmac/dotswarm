@@ -42,13 +42,13 @@ let s = await stats();
 check('braces recruit dots', s.assigned > 300, `assigned=${s.assigned}`);
 await page.screenshot({ path: OUT + 'braces.png' });
 
-// hero right: lucide rocket
+// hero right: bolt from a static svg file
 await page.mouse.move(700, 200, { steps: 10 });
 await page.waitForTimeout(2500);
 s = await stats();
-check('lucide icon recruits dots', s.assigned > 200, `assigned=${s.assigned}`);
+check('svg file recruits dots', s.assigned > 200, `assigned=${s.assigned}`);
 check('one shape active after panel switch', s.activeShapes === 1);
-await page.screenshot({ path: OUT + 'lucide.png' });
+await page.screenshot({ path: OUT + 'svg.png' });
 
 // playground: typing forms the word, clearing releases it
 await page.click('#word-input');
@@ -72,6 +72,23 @@ await page.waitForTimeout(2500);
 s = await stats();
 check('png shape recruits dots', s.assigned > 200, `assigned=${s.assigned}`);
 await page.screenshot({ path: OUT + 'png.png' });
+await page.evaluate(() =>
+  window.__field.release(document.querySelector('.playground'))
+);
+
+// inline svg markup passed directly as the shape spec
+await page.evaluate(() =>
+  window.__field.form(
+    document.querySelector('.playground'),
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+      '<circle cx="12" cy="12" r="9" fill="#000" fill-opacity="0.16" ' +
+      'stroke="#000" stroke-width="0.45"/></svg>'
+  )
+);
+await page.waitForTimeout(2500);
+s = await stats();
+check('inline svg recruits dots', s.assigned > 200, `assigned=${s.assigned}`);
+await page.screenshot({ path: OUT + 'inline-svg.png' });
 await page.evaluate(() =>
   window.__field.release(document.querySelector('.playground'))
 );

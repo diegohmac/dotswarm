@@ -51,25 +51,28 @@ export async function imageLoader(src) {
   return imageDrawer(await loadImage(src));
 }
 
-export async function lucideLoader(name) {
-  // pinned to the 0.x line: @latest would silently break if lucide-static
-  // ever changes its published layout
-  const res = await fetch(`https://unpkg.com/lucide-static@0/icons/${name}.svg`);
-  if (!res.ok) throw new Error(`lucide icon "${name}" not found (${res.status})`);
-  const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
-  const inner = doc.documentElement.innerHTML;
-  // lucide is stroke-only, so fake the fill/edge density split by drawing it
-  // twice: a faint pass at the icon's native fat stroke (the body) under an
-  // opaque thin-stroke pass (the edge)
-  const style =
-    'fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"';
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="960" height="960">' +
-    `<g ${style} stroke-width="2" opacity="0.14">${inner}</g>` +
-    `<g ${style} stroke-width="0.45">${inner}</g></svg>`;
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+/**
+ * Turn inline SVG markup into a drawer. The markup is normalized to a large
+ * raster size first: browsers rasterize SVG images at their intrinsic size,
+ * and a 24px icon blown up to a hero section would sample as a blurry smear
+ * with too little alpha to recruit dots.
+ */
+export async function svgLoader(markup, scale = 0.62) {
+  const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+  const svg = doc.documentElement;
+  if (svg.nodeName !== 'svg') throw new Error('not valid svg markup');
+  const viewBox = svg.getAttribute('viewBox');
+  if (viewBox) {
+    const [, , vw, vh] = viewBox.split(/[\s,]+/).map(Number);
+    const k = 960 / Math.max(vw, vh);
+    svg.setAttribute('width', Math.round(vw * k));
+    svg.setAttribute('height', Math.round(vh * k));
+  }
+  const url = URL.createObjectURL(
+    new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' })
+  );
   try {
-    return imageDrawer(await loadImage(url));
+    return imageDrawer(await loadImage(url), scale);
   } finally {
     URL.revokeObjectURL(url);
   }
