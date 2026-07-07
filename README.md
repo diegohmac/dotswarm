@@ -1,180 +1,167 @@
-# Antigravity particle effect
+# antigravity-particles
 
-A recreation of the hover effect on [antigravity.google](https://antigravity.google/): a field of dots that floats around lazily until you hover a section, at which point the dots nearest to that section get pulled in and arrange themselves into a symbol. Built with plain HTML, CSS and canvas. No frameworks, no build step.
+A floating canvas dot field that forms text, icons and shapes on demand, then lets them drift apart again. A recreation of the hover effect on [antigravity.google](https://antigravity.google/), packaged so you can point it at your own sections, words and logos.
 
-## Running it
+Zero dependencies, plain ES modules, no build step. The whole library is a fixed-position canvas behind your page and one class.
 
-Open `index.html` in a browser. That's it.
+![Dots floating, then forming braces, a rocket icon, and a typed word](examples/showcase.gif)
 
-The only exception is if you point a section at a local PNG: browsers refuse to read pixels from images loaded over `file://`, so in that case serve the folder first:
+## Examples
 
 ```bash
-python3 -m http.server 8765
-# then open http://localhost:8765
+git clone <this repo> && cd antigravity-particles
+npm run demo
 ```
 
-Built-in shapes, text, and Lucide icons all work fine when opening the file directly.
+- `http://localhost:4173/examples/` is the full showcase (hover the hero sections, then scroll down and type something)
+- [`examples/minimal.html`](examples/minimal.html) is the smallest useful setup, around ten lines of JS
 
-## Files
+## Install
 
-| File | What it is |
+```bash
+npm install antigravity-particles
+```
+
+## Quick start
+
+```js
+import { ParticleField } from 'antigravity-particles';
+
+const field = new ParticleField({ font: 'Figtree, sans-serif' });
+
+// form a shape on hover (reads the element's data-shape attribute)
+field.attach(document.querySelector('#hero'), { shape: 'lucide:rocket' });
+
+// or drive it yourself from any event or state change
+field.form(section, 'text:Hello');
+field.release(section);
+```
+
+The field creates its own full-viewport canvas (pointer-events none, z-index 0 by default) and starts animating immediately. Give your content `position: relative; z-index: 1` so it sits above the dots.
+
+## Shape sources
+
+The second argument to `form()` (or the `data-shape` attribute) accepts:
+
+| Spec | Result |
 |---|---|
-| `index.html` | The three sections and the tuning panel shell |
-| `style.css` | Page styling, tuning panel, playground input |
-| `main.js` | Everything else: particle field, physics, shape pipeline, UI wiring |
-| `test-*.mjs` | Playwright scripts used to verify behavior with real mouse input |
+| `text:Hello` | The string, rendered in the field's `font`, auto-sized to fit the element |
+| `lucide:rocket` | Any [lucide.dev](https://lucide.dev) icon name, fetched from CDN and cached |
+| `logo.png` (any URL) | An image with a transparent background; alpha becomes dot density |
+| a registered name | A procedural shape you registered (see below) |
+| a function | A drawer `(ctx, w, h)` passed directly |
 
-## The big picture
+Shapes form over the element's bounding box. Loading is async with a staleness guard, results are cached, and failures are evicted so the next attempt retries.
 
-There are two independent systems that meet in the middle:
+### Custom shapes
 
-1. **A particle field.** A couple thousand dots in a fixed full-viewport canvas behind the page content. Each dot has a "home" position on a jittered grid and drifts around it forever.
-2. **A shape pipeline.** When a section activates (hover, or typing in the playground), its symbol is rasterized to a hidden canvas, converted into a few hundred target points, and each target recruits the nearest free dot. Recruited dots spring to their targets and turn blue. When the section deactivates they're released and drift home.
-
-The pipeline never cares what the symbol is. Braces, a ring of circles, a Lucide icon, a PNG logo, a typed word: by the time sampling happens it's all just pixels with an alpha channel.
-
-## The particle field
-
-`buildParticles()` lays dots on a grid (`SPACING = 26px`) with up to 9px of random offset per dot, so the field looks organic instead of ruled. Each particle stores:
-
-- `hx, hy`: its home position
-- `x, y, vx, vy`: current position and velocity
-- wander parameters: two sine waves per axis with random amplitude (2.5 to 7px), frequency, and phase
-- `size`, `alpha`, a twinkle speed, and a personal blue from a small Google-blue palette
-- `stiff`: its personal spring stiffness, randomized so recruited dots don't move in lockstep
-- `assigned`, `owner`, `tx, ty`, `active`: recruitment state
-
-### Why the dots feel alive
-
-Three things stack up:
-
-**Wander.** Every frame, each dot's resting point is displaced by `sin`/`cos` waves with per-dot randomized parameters. Two incommensurate frequencies per axis means the motion never visibly repeats. The wander runs on accumulated phase (`p.p1 += p.f1 * dt * floatSpeed`) rather than absolute time, which is what lets the Float speed slider change smoothly instead of teleporting every dot.
-
-**Springs, not positions.** Dots are never placed anywhere directly. They always accelerate toward a desired point and carry velocity with damping, so every change of state (recruit, release, resize) turns into smooth motion for free.
-
-**Mouse repulsion.** Idle dots within 90px of the cursor get pushed away, scaled by how close they are. Recruited dots ignore the mouse so you can't break a formed symbol by moving over it.
-
-## The shape pipeline
-
-This is the heart of the effect, in `activatePanel()` and `sampleShape()`.
-
-### Step 1: draw the symbol on a hidden canvas
-
-Each shape source boils down to a "drawer", a function `(ctx, w, h)` that paints the symbol in black onto an offscreen canvas the size of the section. The drawers:
-
-- `braces` draws `{` and `}` as 66%-of-section-height font glyphs
-- `ring` draws six stroked circles arranged in a ring
-- `text:whatever` draws the string, auto-shrinking the font until it fits 85% of the section width
-- `lucide:rocket` fetches the icon's SVG from a CDN and rasterizes it
-- anything else is treated as an image URL and drawn centered at 62% of the section size
-
-### Step 2: alpha is density
-
-The clever bit that produces the "dense outline, scattered interior" texture from the original site. Every drawer paints in two passes:
-
-- the symbol's **fill** (or fat stroke, for Lucide icons) at low opacity, around 0.15 to 0.3
-- the symbol's **outline** as a thin stroke at full opacity
-
-Then `sampleShape()` reads the pixels with `getImageData()`, walks them on a 3px grid, and keeps each pixel as a target point with probability proportional to its alpha (`random * 255 < alpha * 0.24`). Opaque outline pixels almost always survive; translucent fill pixels rarely do. Pixel opacity literally becomes dot density, and you can art-direct the texture just by choosing opacities. Each surviving point gets ±4px of jitter so the result never looks like a pixel grid, and the list is shuffled and capped at `MAX_TARGETS = 850`.
-
-Targets that fall outside the viewport are thrown away, since the dot field only exists on screen and an off-screen target would just drag a dot to the edge and pin it there.
-
-### Step 3: recruitment, nearest dot wins
-
-For each target point, scan the free dots near the section (its rect padded by 240px) and grab the closest one:
+A shape is just a function that paints in black on a canvas. Pixel alpha becomes dot density, so the house style is a translucent fill (sparse interior) under an opaque thin stroke (dense edge):
 
 ```js
-for (const t of targets) {
-  let best = nearest free particle to t;
-  best.assigned = true;
-  best.owner = panel;
-  best.tx = t.x; best.ty = t.y;
-}
+field.registerShape('heart', (ctx, w, h) => {
+  ctx.globalAlpha = 0.2;
+  // ...fill the heart...
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 8;
+  // ...stroke the heart...
+});
+field.form(el, 'heart');
 ```
 
-This greedy nearest-neighbor pass is why the effect reads as "the dots close to the symbol get attracted": targets simply claim whatever was already floating nearby. It's O(targets × candidates), roughly a million distance checks, but it runs once per activation, not per frame, so nobody notices.
-
-### Step 4: springs pull them in
-
-Every frame, each dot accelerates toward its desired point:
+For whole new source families, register a prefix loader (this is how `text:` and `lucide:` work internally):
 
 ```js
-// recruited                      // idle
-desired = target + wander * 0.35  desired = home + wander
-stiff   = p.stiff * formSpeed     stiff   = 0.015
-damp    = 0.8 + elasticity * 0.17 damp    = 0.9
-
-v = (v + (desired - pos) * stiff) * damp
-pos += v
+field.registerLoader('myicons:', async (name) => {
+  const drawer = await buildDrawerSomehow(name);
+  return drawer; // (ctx, w, h) => void
+});
 ```
 
-Stiffness is how hard the spring pulls, damping is how much velocity survives each frame. High damping with decent stiffness gives overshoot and wobble, which is exactly what the Elasticity slider controls. Recruited dots keep 35% of their wander so a formed symbol still breathes instead of freezing.
+## API
 
-### Step 5: color and size
+### `new ParticleField(options)`
 
-Each dot carries an `active` value that eases toward 1 when recruited and 0 when released. It drives a lerp from the idle near-black to that dot's personal blue, an alpha boost, and a slight size increase. Because it eases rather than switches, dots visibly "light up" as they join the symbol and fade as they leave.
-
-## Sections and ownership
-
-Recruited dots remember which section owns them (`p.owner`). Activating a section only releases *its own* dots before re-recruiting, so the hero braces and the playground word can be formed at the same time without stealing from each other.
-
-Activation comes from two sources:
-
-- **Hover** on the two hero panels (`mouseenter` adds the panel to `activePanels` and activates it, `mouseleave` removes and releases)
-- **Typing** in the playground input. On each keystroke (debounced 250ms) the section's shape is set to `text:<value>` and re-activated. Clearing the input releases the dots.
-
-Shape loading is async (icons and images may hit the network), so `activatePanel()` re-checks that the section is still active after the drawer resolves. Shapes are also pre-fetched at page load and cached, so the first hover never waits; failed loads are evicted from the cache and retried on the next activation.
-
-The canvas itself is `position: fixed`, a backdrop that doesn't scroll with the page. Section rects are viewport-relative, so this mostly just works; the one case that needs care is scrolling *while* a shape is formed, so a scroll listener re-anchors all active shapes 150ms after scrolling stops.
-
-## The tuning panel
-
-The card in the bottom-right corner writes directly into `CONFIG`, which the physics reads every frame. Values persist in `localStorage`; Reset restores `DEFAULTS`.
-
-| Slider | Config key | What it actually does |
+| Option | Default | What it does |
 |---|---|---|
-| Form speed | `formSpeed` | Multiplies spring stiffness toward targets. Lower is slower, dreamier formation |
-| Elasticity | `elasticity` | Maps to damping (`0.8 + e * 0.17`). At 0 dots glide in and stop dead, at 1 they overshoot and wobble |
-| Float speed | `floatSpeed` | Multiplies wander frequency, how fast idle dots cycle their drift |
-| Float drift | `floatAmount` | Multiplies wander amplitude, how far dots stray from home |
+| `container` | `document.body` | Where the canvas is appended |
+| `spacing` | `26` | Grid spacing between dot home positions, in px |
+| `maxTargets` | `850` | Dots recruited per shape |
+| `font` | `'sans-serif'` | Font for `text:` shapes |
+| `zIndex` | `0` | Canvas z-index |
+| `mouseRepel` | `true` | Idle dots get pushed away from the cursor |
+| `idleColor` | dark gray | `[r, g, b]` of floating dots |
+| `activeColors` | Google blues | Array of `[r, g, b]`; each dot picks one for when it's recruited |
+| `physics` | see below | Initial physics values |
 
-When you find values you like, copy them into `DEFAULTS` at the top of `main.js`. That becomes the new baseline and the Reset target.
+### Methods
 
-## Adding your own shapes
+| Method | What it does |
+|---|---|
+| `attach(el, { shape? })` | Form on mouseenter, release on mouseleave. Returns a detach function |
+| `form(el, spec?)` | Form a shape over the element now. Async; safe to call repeatedly |
+| `release(el)` | Let the element's dots drift home |
+| `releaseAll()` | Release everything |
+| `set(patch)` / `get()` | Update / read physics values live |
+| `registerShape(name, drawer)` | Add a named procedural shape |
+| `registerLoader(prefix, loader)` | Add a shape source for a spec prefix |
+| `preload(spec)` | Resolve a shape ahead of time (attach does this automatically) |
+| `stats()` | `{ particles, assigned, activeShapes }`, for debugging and tests |
+| `destroy()` | Stop the loop, remove the canvas and all listeners |
 
-Point any section's `data-shape` at one of:
+Multiple shapes can be formed at once: dots remember which element recruited them, and releasing one element never disturbs another's dots.
 
-```html
-<section class="panel" data-shape="braces">          <!-- built-in -->
-<section class="panel" data-shape="ring">            <!-- built-in -->
-<section class="panel" data-shape="text:Hello">      <!-- any string, page font -->
-<section class="panel" data-shape="lucide:rocket">   <!-- any lucide.dev icon name -->
-<section class="panel" data-shape="logo.png">        <!-- any transparent image -->
+### Physics
+
+Set at construction (`physics: {...}`) or live via `set()`:
+
+| Key | Default | Feel |
+|---|---|---|
+| `formSpeed` | `0.45` | Spring stiffness toward targets. Lower is slower, dreamier |
+| `elasticity` | `0.65` | 0 = dots glide in and stop dead, 1 = overshoot and wobble |
+| `floatSpeed` | `1` | How fast idle dots cycle their drift |
+| `floatAmount` | `1` | How far dots stray from home |
+
+### The tuner
+
+A drop-in dev panel with sliders for all four physics values:
+
+```js
+import { createTuner } from 'antigravity-particles/tuner';
+
+const tuner = createTuner(field, { storageKey: 'my-tuning' }); // storageKey optional
+// tuner.destroy() when done
 ```
 
-Notes per source:
+Reset restores the values the field had when the tuner was created. With a `storageKey`, adjustments persist in localStorage across reloads. Find values you like, then bake them into your `physics` option.
 
-- **Text font** is the `SHAPE_FONT` constant in `main.js`. Any webfont the page has loaded works.
-- **Lucide icons** are stroke-only, so the loader draws them twice to fake the fill/outline density: once with the icon's native fat stroke at 14% opacity, once with a thin opaque stroke. Tweak those numbers in `loadLucide()` to taste.
-- **Images** need a transparent background, because alpha is the only thing the sampler reads. A logo with transparency forms beautifully; an opaque photo would just form a solid rectangle. Resolution matters too, there's no vector to rescale.
-- A brand-new procedural shape is just another function in the `SHAPES` map with the signature `(ctx, w, h)`. Paint translucent where you want scattered dots and opaque where you want dense edges.
+## How it works
 
-## Gotchas learned the hard way
+Two systems meet in the middle:
 
-- **Retina scaling.** The canvas backing store is sized `viewport × devicePixelRatio`, and the element must be pinned to viewport size with CSS (`width: 100%; height: 100%`). Without that, an absolutely positioned canvas keeps its intrinsic size and everything renders at 2x on Retina screens while looking fine at 1x. This shipped broken once; screenshots at DPR 1 hid it.
-- **Tainted canvas.** `getImageData()` throws if the canvas ever drew an image the browser considers cross-origin, which includes local files opened over `file://`. The sampler catches this and logs a warning telling you to serve over http.
-- **Font timing.** Canvas text uses whatever font is loaded at draw time, with no reflow later. The page preloads Figtree (`document.fonts.load`) so the braces don't rasterize with a fallback font on a cold cache.
-- **Slider-driven time.** Anything multiplied into absolute time jumps when the multiplier changes. The wander uses per-frame phase accumulation so Float speed can be dragged live.
+**The field.** Dots sit on a jittered grid, each drifting around its home on two incommensurate sine waves per axis (random amplitude, frequency, phase), so the motion never visibly repeats. Dots are never positioned directly; they accelerate toward a desired point with velocity and damping, which turns every state change into smooth motion for free.
 
-## Tests
+**The shape pipeline.** Forming rasterizes the shape to an offscreen canvas and reads its pixels. Each pixel becomes a target point with probability proportional to its alpha, which is the trick behind the texture: opaque outline pixels almost always survive sampling, translucent fill pixels rarely do, so opacity is literally dot density. Each target then greedily claims the nearest free dot, which is why the dots already floating near the shape are the ones pulled in. Recruited dots spring to their targets (per-dot randomized stiffness so they don't move in lockstep), keep 35% of their wander so the formed shape breathes, and ease toward their active color.
 
-The `test-*.mjs` scripts use Playwright with your installed Chrome (`channel: 'chrome'`) and real mouse events at `deviceScaleFactor: 2`, since fake DPR-1 screenshots are exactly how the Retina bug slipped through.
+The canvas is a fixed backdrop while content scrolls; active shapes re-anchor to their element's new position when scrolling pauses, and targets that would land off-screen are dropped.
+
+## Gotchas
+
+- **Serve over http for local images.** Browsers taint the canvas when it draws a `file://` image, which blocks pixel reading. The field catches this and warns instead of breaking. Text, lucide and registered shapes are unaffected.
+- **Images need transparency.** Alpha is the only thing the sampler reads. A logo with a transparent background forms beautifully; an opaque photo forms a rectangle.
+- **Load your font first.** Canvas text uses whatever is loaded at draw time. Call `document.fonts.load('500 100px YourFont')` early if your first formation might race the webfont.
+- **SPA cleanup.** Call `destroy()` when the host view unmounts (in React, return it from a `useEffect`).
+
+## Development
 
 ```bash
-node test-hover.mjs    # hover both hero panels, screenshot idle/formed states
-node test-text.mjs     # type in the playground, verify formation and release
-node test-shapes.mjs   # lucide over file://, PNG over http (starts no server itself)
-node test-tuner.mjs    # slider changes, persistence, reset, collapse
+npm install        # playwright, for tests only
+npm run demo       # serve the repo, showcase at /examples/
+npm test           # end-to-end smoke test with real mouse input in Chrome
+npm run gif        # re-record examples/showcase.gif (needs ffmpeg)
 ```
 
-There's also a hands-free hook for static screenshots: `index.html?hover=0` or `?hover=1` force-activates a hero panel once fonts are ready.
+The test drives the showcase at `deviceScaleFactor: 2` because a fake DPR-1 screenshot once hid a Retina-only canvas scaling bug. Screenshots land in `test/output/`.
+
+## License
+
+MIT. Visual concept inspired by Google's [antigravity.google](https://antigravity.google/); this is an independent reimplementation.

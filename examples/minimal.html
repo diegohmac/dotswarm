@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>antigravity-particles: minimal example</title>
+  <style>
+    * { margin: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #fdfdfd;
+      color: #1f1f1f;
+    }
+    section {
+      position: relative; /* above the dot canvas (z-index 0) */
+      z-index: 1;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+    }
+    h1 { font-size: 40px; font-weight: 600; }
+    p { color: #5f6368; }
+  </style>
+</head>
+<body>
+  <section id="hero">
+    <h1>Hover anywhere</h1>
+    <p>The dots around you will spell it out.</p>
+  </section>
+
+  <script type="module">
+    // in your project: import { ParticleField } from 'antigravity-particles';
+    import { ParticleField } from '../src/field.js';
+
+    const field = new ParticleField();
+    field.attach(document.getElementById('hero'), { shape: 'text:hello!' });
+  </script>
+</body>
+</html>

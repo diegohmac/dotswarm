@@ -3,15 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Antigravity Effect</title>
+  <title>antigravity-particles</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="demo.css" />
 </head>
 <body>
-  <canvas id="field"></canvas>
-
   <main class="hero">
     <section class="panel" data-shape="braces">
       <div class="panel-inner">
@@ -24,7 +22,7 @@
       </div>
     </section>
 
-    <!-- data-shape accepts: a built-in (braces, ring), "lucide:<icon>", or an image URL -->
+    <!-- data-shape accepts: a registered shape, "text:...", "lucide:<icon>", or an image URL -->
     <section class="panel" data-shape="lucide:rocket">
       <div class="panel-inner">
         <span class="badge">Now Available!</span>
@@ -56,17 +54,6 @@
     </div>
   </section>
 
-  <aside class="tuner" id="tuner">
-    <div class="tuner-head">
-      <strong>Particle tuning</strong>
-      <div class="tuner-actions">
-        <button type="button" id="tuner-reset">Reset</button>
-        <button type="button" id="tuner-toggle">Hide</button>
-      </div>
-    </div>
-    <div class="tuner-body" id="tuner-body"></div>
-  </aside>
-
-  <script src="main.js"></script>
+  <script type="module" src="demo.js"></script>
 </body>
 </html>

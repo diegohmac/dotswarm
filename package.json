@@ -1,15 +1,32 @@
 {
-  "name": "poc-antigravity-effect",
+  "name": "antigravity-particles",
   "version": "1.0.0",
-  "description": "",
-  "main": "main.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "description": "A floating canvas dot field that forms text, icons and shapes on demand. A recreation of the antigravity.google hover effect.",
+  "type": "module",
+  "main": "src/field.js",
+  "exports": {
+    ".": "./src/field.js",
+    "./tuner": "./src/tuner.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "demo": "python3 -m http.server 4173",
+    "test": "node test/smoke.mjs",
+    "gif": "node test/record-gif.mjs"
+  },
+  "keywords": [
+    "particles",
+    "canvas",
+    "animation",
+    "hover-effect",
+    "dots",
+    "antigravity"
+  ],
+  "author": "Diego Machado",
+  "license": "MIT",
   "devDependencies": {
     "playwright": "^1.60.0"
   }
