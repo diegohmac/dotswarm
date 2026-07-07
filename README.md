@@ -6,7 +6,7 @@ A floating canvas dot field that swarms into text, icons and shapes on demand, t
 
 Zero dependencies, plain ES modules, no build step. The whole library is a fixed-position canvas behind your page and one class.
 
-![Dots floating, then forming braces, a rocket icon, and a typed word](examples/showcase.gif)
+![Dots floating, then forming braces, a heart, and a typed word](examples/showcase.gif)
 
 ## Examples
 
