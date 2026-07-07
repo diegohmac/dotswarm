@@ -1,7 +1,7 @@
 /*
  * Optional dev panel for live-tuning a ParticleField's physics.
  *
- *   import { createTuner } from 'antigravity-particles/tuner';
+ *   import { createTuner } from 'dotswarm/tuner';
  *   const tuner = createTuner(field, { storageKey: 'my-tuning' });
  *
  * Reset restores the values the field had when the tuner was created.

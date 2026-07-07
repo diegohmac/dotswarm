@@ -1,6 +1,8 @@
-# antigravity-particles
+# dotswarm
 
-A floating canvas dot field that forms text, icons and shapes on demand, then lets them drift apart again. A recreation of the hover effect on [antigravity.google](https://antigravity.google/), packaged so you can point it at your own sections, words and logos.
+A floating canvas dot field that swarms into text, icons and shapes on demand, then lets them drift apart again. A recreation of the hover effect on [antigravity.google](https://antigravity.google/), packaged so you can point it at your own sections, words and logos.
+
+**Live demo: https://diegohmac.github.io/dotswarm/**
 
 Zero dependencies, plain ES modules, no build step. The whole library is a fixed-position canvas behind your page and one class.
 
@@ -9,7 +11,7 @@ Zero dependencies, plain ES modules, no build step. The whole library is a fixed
 ## Examples
 
 ```bash
-git clone <this repo> && cd antigravity-particles
+git clone https://github.com/diegohmac/dotswarm && cd dotswarm
 npm run demo
 ```
 
@@ -19,13 +21,15 @@ npm run demo
 ## Install
 
 ```bash
-npm install antigravity-particles
+npm i github:diegohmac/dotswarm
 ```
+
+(Not on npm yet; the git install works the same way.)
 
 ## Quick start
 
 ```js
-import { ParticleField } from 'antigravity-particles';
+import { ParticleField } from 'dotswarm';
 
 const field = new ParticleField({ font: 'Figtree, sans-serif' });
 
@@ -89,6 +93,7 @@ field.registerLoader('myicons:', async (name) => {
 | `font` | `'sans-serif'` | Font for `text:` shapes |
 | `zIndex` | `0` | Canvas z-index |
 | `mouseRepel` | `true` | Idle dots get pushed away from the cursor |
+| `respectReducedMotion` | `true` | With `prefers-reduced-motion: reduce`, dots stop drifting and twinkling; shapes still form, without the springy overshoot |
 | `idleColor` | dark gray | `[r, g, b]` of floating dots |
 | `activeColors` | Google blues | Array of `[r, g, b]`; each dot picks one for when it's recruited |
 | `physics` | see below | Initial physics values |
@@ -126,7 +131,7 @@ Set at construction (`physics: {...}`) or live via `set()`:
 A drop-in dev panel with sliders for all four physics values:
 
 ```js
-import { createTuner } from 'antigravity-particles/tuner';
+import { createTuner } from 'dotswarm/tuner';
 
 const tuner = createTuner(field, { storageKey: 'my-tuning' }); // storageKey optional
 // tuner.destroy() when done

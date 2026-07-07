@@ -62,7 +62,7 @@ wordInput.addEventListener('input', () => {
   }, 250);
 });
 
-createTuner(field, { storageKey: 'antigravity-tuning' });
+createTuner(field, { storageKey: 'dotswarm-tuning' });
 
 // hooks for tests and static screenshots:
 // window.__field for assertions, ?hover=0|1 force-activates a hero panel

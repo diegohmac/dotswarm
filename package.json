@@ -1,7 +1,7 @@
 {
-  "name": "antigravity-particles",
+  "name": "dotswarm",
   "version": "1.0.0",
-  "description": "A floating canvas dot field that forms text, icons and shapes on demand. A recreation of the antigravity.google hover effect.",
+  "description": "A floating canvas dot field that swarms into text, icons and shapes on demand. Zero dependencies.",
   "type": "module",
   "main": "src/field.js",
   "exports": {
@@ -23,11 +23,16 @@
     "animation",
     "hover-effect",
     "dots",
-    "antigravity"
+    "swarm"
   ],
   "author": "Diego Machado",
   "license": "MIT",
   "devDependencies": {
     "playwright": "^1.60.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/diegohmac/dotswarm.git"
+  },
+  "homepage": "https://diegohmac.github.io/dotswarm/"
 }

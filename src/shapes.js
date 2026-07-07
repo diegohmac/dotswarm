@@ -52,7 +52,9 @@ export async function imageLoader(src) {
 }
 
 export async function lucideLoader(name) {
-  const res = await fetch(`https://unpkg.com/lucide-static@latest/icons/${name}.svg`);
+  // pinned to the 0.x line: @latest would silently break if lucide-static
+  // ever changes its published layout
+  const res = await fetch(`https://unpkg.com/lucide-static@0/icons/${name}.svg`);
   if (!res.ok) throw new Error(`lucide icon "${name}" not found (${res.status})`);
   const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
   const inner = doc.documentElement.innerHTML;
@@ -65,8 +67,10 @@ export async function lucideLoader(name) {
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="960" height="960">' +
     `<g ${style} stroke-width="2" opacity="0.14">${inner}</g>` +
     `<g ${style} stroke-width="0.45">${inner}</g></svg>`;
-  const img = await loadImage(
-    URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-  );
-  return imageDrawer(img);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    return imageDrawer(await loadImage(url));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

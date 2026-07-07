@@ -37,7 +37,7 @@ await page.waitForTimeout(2600);
 // playground word
 await page.click('#word-input');
 await page.waitForTimeout(600);
-await page.keyboard.type('antigravity', { delay: 110 });
+await page.keyboard.type('dotswarm', { delay: 110 });
 await page.waitForTimeout(2800);
 
 const video = page.video();

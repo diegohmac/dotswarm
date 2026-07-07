@@ -53,6 +53,8 @@ export class ParticleField {
   #listeners = [];
   #detachers = new Set();
   #scrollTimer = 0;
+  #resizeTimer = 0;
+  #reducedMotion = false;
   #destroyed = false;
 
   constructor(options = {}) {
@@ -63,6 +65,7 @@ export class ParticleField {
       font: options.font ?? 'sans-serif',
       zIndex: options.zIndex ?? 0,
       mouseRepel: options.mouseRepel ?? true,
+      respectReducedMotion: options.respectReducedMotion ?? true,
       idleColor: options.idleColor ?? DEFAULT_IDLE_COLOR,
       activeColors: options.activeColors ?? DEFAULT_ACTIVE_COLORS,
     };
@@ -84,20 +87,38 @@ export class ParticleField {
       pointerEvents: 'none',
       zIndex: String(this.options.zIndex),
     });
+    this.#canvas.setAttribute('aria-hidden', 'true');
     this.options.container.appendChild(this.#canvas);
     this.#ctx = this.#canvas.getContext('2d');
 
-    this.#on(window, 'resize', () => this.#resize());
-    this.#on(window, 'mousemove', (e) => {
+    if (this.options.respectReducedMotion && window.matchMedia) {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.#reducedMotion = mq.matches;
+      this.#on(mq, 'change', (e) => {
+        this.#reducedMotion = e.matches;
+      });
+    }
+
+    // mobile browsers fire resize continuously while the URL bar collapses;
+    // rebuilding the grid per event would teleport every dot
+    this.#on(window, 'resize', () => {
+      clearTimeout(this.#resizeTimer);
+      this.#resizeTimer = setTimeout(() => this.#resize(), 150);
+    });
+    this.#on(window, 'pointermove', (e) => {
       this.#mouse.x = e.clientX;
       this.#mouse.y = e.clientY;
     });
     // the field is a fixed backdrop while content scrolls, so re-anchor
     // active shapes once scrolling pauses
-    this.#on(window, 'scroll', () => {
-      clearTimeout(this.#scrollTimer);
-      this.#scrollTimer = setTimeout(() => this.#reform(), 150);
-    });
+    if ('onscrollend' in window) {
+      this.#on(window, 'scrollend', () => this.#reform());
+    } else {
+      this.#on(window, 'scroll', () => {
+        clearTimeout(this.#scrollTimer);
+        this.#scrollTimer = setTimeout(() => this.#reform(), 150);
+      });
+    }
 
     this.#resize();
     this.#raf = requestAnimationFrame((t) => this.#tick(t));
@@ -168,7 +189,7 @@ export class ParticleField {
     try {
       drawer = await this.#getDrawer(spec);
     } catch (err) {
-      console.warn('[antigravity-particles]', err);
+      console.warn('[dotswarm]', err);
       if (this.#active.get(el) === spec) this.#active.delete(el);
       return;
     }
@@ -211,6 +232,7 @@ export class ParticleField {
     this.#destroyed = true;
     cancelAnimationFrame(this.#raf);
     clearTimeout(this.#scrollTimer);
+    clearTimeout(this.#resizeTimer);
     for (const detach of [...this.#detachers]) detach();
     for (const [target, type, fn] of this.#listeners) {
       target.removeEventListener(type, fn);
@@ -230,10 +252,13 @@ export class ParticleField {
 
   #resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.#W = window.innerWidth;
-    this.#H = window.innerHeight;
-    this.#canvas.width = this.#W * dpr;
-    this.#canvas.height = this.#H * dpr;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (w === this.#W && h === this.#H && this.#canvas.width === w * dpr) return;
+    this.#W = w;
+    this.#H = h;
+    this.#canvas.width = w * dpr;
+    this.#canvas.height = h * dpr;
     this.#ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.#buildParticles();
     this.#reform();
@@ -326,7 +351,7 @@ export class ParticleField {
       data = ctx.getImageData(0, 0, w, h).data;
     } catch (err) {
       console.warn(
-        '[antigravity-particles] canvas is tainted, cannot sample shape ' +
+        '[dotswarm] canvas is tainted, cannot sample shape ' +
           'pixels. Local raster images need the page served over http(s).',
         err
       );
@@ -403,19 +428,24 @@ export class ParticleField {
   }
 
   #tick(t) {
-    const dt = this.#lastT ? Math.min(t - this.#lastT, 50) : 16;
+    const dt = this.#lastT ? Math.min(t - this.#lastT, 50) : 16.667;
     this.#lastT = t;
+    // physics constants are tuned at 60fps; k rescales each step so high
+    // refresh displays (and dropped frames) integrate to the same motion
+    const k = dt / 16.667;
     const ctx = this.#ctx;
     const cfg = this.physics;
     const { idleColor, mouseRepel } = this.options;
+    const reduced = this.#reducedMotion;
+    const floatAmount = reduced ? 0 : cfg.floatAmount;
     const mouse = this.#mouse;
     ctx.clearRect(0, 0, this.#W, this.#H);
 
     for (const p of this.#particles) {
       p.p1 += p.f1 * dt * cfg.floatSpeed;
       p.p2 += p.f2 * dt * cfg.floatSpeed;
-      const wx = Math.sin(p.p1) * p.a1 * cfg.floatAmount;
-      const wy = Math.cos(p.p2) * p.a2 * cfg.floatAmount;
+      const wx = Math.sin(p.p1) * p.a1 * floatAmount;
+      const wy = Math.cos(p.p2) * p.a2 * floatAmount;
 
       let dx;
       let dy;
@@ -426,39 +456,39 @@ export class ParticleField {
         dx = p.tx + wx * 0.35 - p.x;
         dy = p.ty + wy * 0.35 - p.y;
         stiff = p.stiff * cfg.formSpeed;
-        damp = 0.8 + cfg.elasticity * 0.17;
+        damp = 0.8 + (reduced ? 0 : cfg.elasticity) * 0.17;
       } else {
         dx = p.hx + wx - p.x;
         dy = p.hy + wy - p.y;
         stiff = 0.015;
         damp = 0.9;
 
-        if (mouseRepel) {
+        if (mouseRepel && !reduced) {
           const mdx = p.x - mouse.x;
           const mdy = p.y - mouse.y;
           const md2 = mdx * mdx + mdy * mdy;
           if (md2 < REPEL_RADIUS * REPEL_RADIUS && md2 > 0.01) {
             const md = Math.sqrt(md2);
             const force = ((REPEL_RADIUS - md) / REPEL_RADIUS) * 0.6;
-            p.vx += (mdx / md) * force;
-            p.vy += (mdy / md) * force;
+            p.vx += (mdx / md) * force * k;
+            p.vy += (mdy / md) * force * k;
           }
         }
       }
 
-      p.vx = (p.vx + dx * stiff) * damp;
-      p.vy = (p.vy + dy * stiff) * damp;
-      p.x += p.vx;
-      p.y += p.vy;
+      p.vx = (p.vx + dx * stiff * k) * Math.pow(damp, k);
+      p.vy = (p.vy + dy * stiff * k) * Math.pow(damp, k);
+      p.x += p.vx * k;
+      p.y += p.vy * k;
 
-      p.active += ((p.assigned ? 1 : 0) - p.active) * 0.06;
+      p.active += ((p.assigned ? 1 : 0) - p.active) * (1 - Math.pow(0.94, k));
 
       const a = p.active;
       const r = idleColor[0] + (p.color[0] - idleColor[0]) * a;
       const g = idleColor[1] + (p.color[1] - idleColor[1]) * a;
       const b = idleColor[2] + (p.color[2] - idleColor[2]) * a;
-      const alpha =
-        p.alpha + Math.sin(t * p.twinkle + p.p1) * 0.12 + a * (0.95 - p.alpha);
+      const twinkle = reduced ? 0 : Math.sin(t * p.twinkle + p.p1) * 0.12;
+      const alpha = p.alpha + twinkle + a * (0.95 - p.alpha);
 
       ctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${alpha.toFixed(3)})`;
       ctx.beginPath();
